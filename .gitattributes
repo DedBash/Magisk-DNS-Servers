@@ -1,2 +1,13 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Files that run on Android must always use LF line endings
+*.sh text eol=lf
+*.prop text eol=lf
+*.list text eol=lf
+module/META-INF/** text eol=lf
+
+*.png binary
+*.zip binary
+*.gif binary
+*.webm binary

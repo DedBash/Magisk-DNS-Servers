@@ -1,0 +1,64 @@
+name: Build & Release
+
+# Builds the module and publishes a GitHub release whenever the version in
+# module/module.prop changes. To release: bump `version` (and `versionCode`)
+# in module/module.prop and push to main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "module/**"
+      - "build.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version from module.prop
+        id: version
+        run: |
+          version=$(grep '^version=' module/module.prop | cut -d= -f2 | tr -d '\r')
+          if [ -z "$version" ]; then
+            echo "::error::No version found in module/module.prop"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: $version"
+
+      - name: Check if this version was already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists, nothing to do. Bump the version in module/module.prop to release."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.check.outputs.exists == 'false'
+        run: python3 build.py
+
+      - name: Create release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="dist/MagiskDNSServers-$VERSION.zip"
+          # Fixed name, so releases/latest/download/MagiskDNSServers.zip always points to the newest version
+          cp "$zip" dist/MagiskDNSServers.zip
+          gh release create "$VERSION" "$zip" dist/MagiskDNSServers.zip \
+            --title "Magisk DNS Servers $VERSION" \
+            --target "$GITHUB_SHA" \
+            --generate-notes

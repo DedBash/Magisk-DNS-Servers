@@ -1,0 +1,6 @@
+id=MagiskDNSServers
+name=Magisk DNS Servers
+version=v2.0.0
+versionCode=200
+author=DedBash
+description=Use a custom DNS server system-lessly. The DNS server is chosen during installation.
